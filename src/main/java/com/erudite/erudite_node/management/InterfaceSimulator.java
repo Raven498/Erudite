@@ -25,6 +25,9 @@ public class InterfaceSimulator {
     public static double[] current_req_distrib = k_type_req_distrib_1;
     public static double[] current_distrib = new double[] {0.0, 0.0, 0.0, 0.0, 0.0, 0.0};
 
+    public static void initTKB() {
+
+    }
     public static Knowledge generateKnowledge(Agent.KClasses kType){
         switch(kType){
             case Agent.KClasses.INSTANCE:

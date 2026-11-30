@@ -37,9 +37,9 @@ public class Director {
     public static Knowledge request(Agent.KClasses kType){
         switch(kType){
             case Agent.KClasses.INSTANCE:
-                return getTrueInstance();
+                return getTrueKnowledgeSim(Agent.KClasses.INSTANCE);
             case Agent.KClasses.CONCEPT:
-                return getTrueConcept();
+                return getTrueKnowledgeSim(Agent.KClasses.CONCEPT);
             default:
                 return null;
         }
@@ -47,11 +47,11 @@ public class Director {
 
     public static List<Knowledge> getTrueKnowledge() {
         ArrayList<Knowledge> trueKnowledge = new ArrayList<>();
-        Concept concept = getTrueConcept();
+        Knowledge concept = getTrueKnowledgeSim(Agent.KClasses.CONCEPT);
         if (concept != null) {
             trueKnowledge.add(concept);
         }
-        Instance instance = getTrueInstance();
+        Knowledge instance = getTrueKnowledgeSim(Agent.KClasses.INSTANCE);
         if(instance != null){
             trueKnowledge.add(instance);
         }
@@ -79,6 +79,10 @@ public class Director {
             e.printStackTrace();
             return null;
         }
+    }
+
+    public static Knowledge getTrueKnowledgeSim(Agent.KClasses type) {
+        return InterfaceSimulator.generateKnowledge(type);
     }
 
     public static Instance getTrueInstance()  {
