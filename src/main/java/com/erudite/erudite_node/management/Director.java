@@ -1,9 +1,12 @@
 package com.erudite.erudite_node.management;
 
+import com.erudite.erudite_node.EruditeApplication;
 import com.erudite.erudite_node.model.*;
 import com.erudite.erudite_node.service.Agent;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.*;
+import com.fasterxml.jackson.core.type.*;
 import okhttp3.*;
+import org.springframework.http.HttpStatus;
 
 import java.io.IOException;
 import java.util.*;
@@ -15,24 +18,75 @@ import java.util.concurrent.TimeUnit;
  * pacing and order of training & interaction, as well as throttling training and interaction commands through an algorithm
  * similar to the epsilon-greedy policy. It is also the only class that can send outgoing endpoint requests to external
  * entities such as the Interface and other nodes.
- * TODO: Revise this shitty explanation of what the Director does
+ * TODO: Revise explanation of what the Director does
  */
 public class Director {
     private static double expansion_prob = 1.0;
-    public static KnowledgeBase tkb;
+    private static double lottery_prob = 1.0;
+    private static final double PES_DELTA = 0.05;
+    private static final double EXPANSION_THROTTLE = 0.05;
+
+    public static KnowledgeBase tkb = new KnowledgeBase();
 
     public static Environment initEnv() {
-        // Get context and populate into env object, whether via interface endpoint or custom logic
-        return new Environment();
+        Environment env = new Environment();
+        env.addKnowledge(getTrueKnowledge());
+        return env;
     }
 
-    public static List<Knowledge> getTrueKnowledge() {  // 1 usage
-        // Hit endpoint, get true knowledge for the specific env topic
-        return new ArrayList<>();
+    public static Knowledge request(Agent.KClasses kType){
+        switch(kType){
+            case Agent.KClasses.INSTANCE:
+                return getTrueKnowledgeSim(Agent.KClasses.INSTANCE);
+            case Agent.KClasses.CONCEPT:
+                return getTrueKnowledgeSim(Agent.KClasses.CONCEPT);
+            default:
+                return null;
+        }
     }
 
-    public static InstanceTest getTrueInstance() throws IOException {
-        OkHttpClient client = new OkHttpClient.Builder().writeTimeout(20, TimeUnit.SECONDS).build();
+    public static List<Knowledge> getTrueKnowledge() {
+        ArrayList<Knowledge> trueKnowledge = new ArrayList<>();
+        Knowledge concept = getTrueKnowledgeSim(Agent.KClasses.CONCEPT);
+        if (concept != null) {
+            trueKnowledge.add(concept);
+        }
+        Knowledge instance = getTrueKnowledgeSim(Agent.KClasses.INSTANCE);
+        if(instance != null){
+            trueKnowledge.add(instance);
+        }
+        return trueKnowledge;
+    }
+
+    public static InstanceTest getTrueInstanceTest() {
+        OkHttpClient client = new OkHttpClient.Builder().readTimeout(0, TimeUnit.SECONDS).build();
+
+        try {
+            Request request = new Request.Builder()
+                    .url("http://localhost:8080/instance")
+                    .addHeader("Content-Type", "application/json")
+                    .get()
+                    .build();
+
+            // Execute request and get response as JSON string
+            ResponseBody response = client.newCall(request).execute().body();
+            String responseJson = response.string();
+
+            ObjectMapper mapper = new ObjectMapper();
+
+            return mapper.readValue(responseJson, InstanceTest.class);
+        } catch(Exception e){
+            e.printStackTrace();
+            return null;
+        }
+    }
+
+    public static Knowledge getTrueKnowledgeSim(Agent.KClasses type) {
+        return InterfaceSimulator.generateKnowledge(type);
+    }
+
+    public static Instance getTrueInstance()  {
+        OkHttpClient client = new OkHttpClient.Builder().readTimeout(0, TimeUnit.SECONDS).build();
 
         Request request = new Request.Builder()
                 .url("http://localhost:8080/instance")
@@ -41,29 +95,106 @@ public class Director {
                 .build();
 
         // Execute request and get response as JSON string
-        ResponseBody response = client.newCall(request).execute().body();
-        String responseJson = response.string();
+        try{
+            ResponseBody response = client.newCall(request).execute().body();
+            String responseJson = response.string();
+            System.out.println("RESPONSE JSON (INSTANCE): " + responseJson);
 
-        ObjectMapper mapper = new ObjectMapper();
+            ObjectMapper mapper = new ObjectMapper();
+            JsonNode responseNode = mapper.readTree(responseJson);
 
-        return mapper.readValue(responseJson, InstanceTest.class);
+            if(responseNode.get("status") != null && Objects.equals(responseNode.get("status").asText(), "418")){
+                // Indicate to mainloop (from EruditeApplication) that it should wait one minute from current time
+                EruditeApplication.delay = true;
+                return null;
+            } else{
+                EruditeApplication.delay = false;
+            }
+
+            InstanceTest instanceTest = mapper.readValue(responseJson, InstanceTest.class);
+
+
+            Instance instance = new Instance();
+            instance.convertFromTest(instanceTest);
+            return instance;
+        } catch(Exception e){
+            e.printStackTrace();
+            return null;
+        }
     }
 
-    // This occurs per environment
-    public static void direct() {  // 0 usages
+    public static Concept getTrueConcept(){
+        OkHttpClient client = new OkHttpClient.Builder().readTimeout(0, TimeUnit.SECONDS).build();
+
+        Request request = new Request.Builder()
+                .url("http://localhost:8080/concept")
+                .addHeader("Content-Type", "application/json")
+                .get()
+                .build();
+
+        // Execute request and get response as JSON string
+        try{
+            ResponseBody response = client.newCall(request).execute().body();
+            String responseJson = response.string();
+            System.out.println("RESPONSE JSON (CONCEPT): " + responseJson);
+            ObjectMapper mapper = new ObjectMapper();
+
+            JsonNode responseNode = mapper.readTree(responseJson);
+
+            // Handling Gemini RPM/TPM rate limits
+            if(responseNode.get("status") != null && Objects.equals(responseNode.get("status").asText(), "418")){
+                // Indicate to mainloop (from EruditeApplication) that it should wait one minute from current time
+                EruditeApplication.delay = true;
+                return null;
+            } else{
+                EruditeApplication.delay = false;
+            }
+
+            // TODO: Handle Gemini RPD rate limits
+
+            ObjectReader reader = mapper.readerFor(new TypeReference<ArrayList<String>>() {});
+            ArrayList<String> attrs = reader.readValue(responseNode.get("attrs")); // lookup correct JSON attr label
+            ArrayList<String> behaviors = reader.readValue(responseNode.get("behaviors")); // lookup correct JSON attr label
+            Concept concept = new Concept(responseNode.get("name").asText(), "", Agent.KClasses.CONCEPT,  attrs, behaviors); // lookup correct JSON attr label
+            return concept;
+        } catch(Exception e){
+            e.printStackTrace();
+            return null;
+        }
+    }
+
+    /*
+    Progressive Epsilon System
+     */
+    public static void pes() {
+        double s = Math.random();
+        if (s <= lottery_prob) {
+            EpsilonManager.lotteryConstant();
+            //EpsilonManager.lotteryRand();
+        } else {
+            EpsilonManager.welfare();
+        }
+        lottery_prob -= PES_DELTA;
+    }
+
+    public static void pas() {
+
+    }
+
+    public static void direct() {
         // Master epsilon
         double s = Math.random();
-        if (s <= expansion_prob) {
+        if (s <= expansion_prob) { // Expansion
             // Init true env, add to TKB
-            var env = initEnv();
-            var envfactor = getTrueKnowledge();
-            env.addKnowledge(envfactor);
+            var env = new Environment(getTrueKnowledge());
             UUID true_env_id = UUID.randomUUID();
             tkb.addEnv(true_env_id, env);
-            EpsilonManager.epsilon(true_env_id, envfactor);
-        } else {
-            InteractionManager.interact();
+            EpsilonManager.expansion(true_env_id);
+            EpsilonManager.epsilon(true_env_id);
         }
+        //pas();
+        pes();
+        expansion_prob -= EXPANSION_THROTTLE;
     }
 
 
@@ -109,9 +240,8 @@ Interactions MAY create new approximations - need to develop example cases where
         //TEST TKB ENV_SET
         ArrayList<Environment> test_env_set = new ArrayList<>();
         Environment env = new Environment();
-        Concept k = new Concept("MONOMIAL", "int a, int x, int n", Agent.KClasses.CONCEPT, new ArrayList<>(
-                Arrays.asList("a", "x", "n") //(NOTE: attr labels should be autopopulated by parsing content field)
-        ));
+        Concept k = new Concept("MONOMIAL", "int a, int x, int n", Agent.KClasses.CONCEPT,
+                new ArrayList<>(Arrays.asList("a", "x", "n")), new ArrayList<>()); //(NOTE: attr labels should be autopopulated by parsing content field)));
 
         ArrayList<String> out = new ArrayList<>(Arrays.asList(
                 "a",
@@ -147,7 +277,7 @@ Interactions MAY create new approximations - need to develop example cases where
         for(int i = 0; i < 20; i++){
             Random r = new Random();
             GenState g = new GenState( "ALGO-POWER",
-                    new Instance(k));
+                    new OldInstance(k));
             g.f.addValue("a", Integer.toString(r.nextInt(10)));
             g.f.addValue("x", "x");
             g.f.addValue("n", Integer.toString(r.nextInt(10)));
@@ -165,7 +295,7 @@ Interactions MAY create new approximations - need to develop example cases where
 
         //REAL TKB ENV_SET (EXTRACTION FROM SQLITE DB)
 
-        Agent agent = new Agent(tkb);
+        Agent agent = new Agent();
         agent.cycle();
     }
 
