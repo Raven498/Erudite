@@ -18,9 +18,7 @@ public class EpsilonManager {
     public static void epsilon(UUID env_id) {
         double s = Math.random();
         if (s <= accum_prob) { // Train
-            if(AccumulationManager.verify()){
-                AccumulationManager.accumulate(env_id, getRequiredKnowledge(AccumulationManager.getRequiredKTypes()));
-            }
+
         } else { // Interact
             InteractionManager.interact();
         }

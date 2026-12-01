@@ -8,7 +8,6 @@ import java.util.*;
 
 public class KnowledgeBase {
     private Map<UUID, Environment> env_set = new HashMap<>();
-    private double[] currentTypeDistribution  = new double[Agent.kTypes];
 
     public void addEnv(UUID uuid, Environment env) {
         env_set.putIfAbsent(uuid, env);
@@ -32,13 +31,4 @@ public class KnowledgeBase {
         return getEnvSet().toString();
     }
 
-    public double[] getCurrentTypeDistribution(){
-        return currentTypeDistribution;
-    }
-
-    public void setCurrentTypeDistribution(){this.currentTypeDistribution = currentTypeDistribution;}
-
-    public void setCurrentTypeDistribution(double[] currentTypeDistribution){
-        this.currentTypeDistribution = currentTypeDistribution;
-    }
 }

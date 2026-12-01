@@ -47,13 +47,8 @@ public class Director {
 
     public static List<Knowledge> getTrueKnowledge() {
         ArrayList<Knowledge> trueKnowledge = new ArrayList<>();
-        Knowledge concept = getTrueKnowledgeSim(Agent.KClasses.CONCEPT);
-        if (concept != null) {
-            trueKnowledge.add(concept);
-        }
-        Knowledge instance = getTrueKnowledgeSim(Agent.KClasses.INSTANCE);
-        if(instance != null){
-            trueKnowledge.add(instance);
+        for (int i = 0; i < EXPANSION_SIZE; i++) {
+
         }
         return trueKnowledge;
     }
