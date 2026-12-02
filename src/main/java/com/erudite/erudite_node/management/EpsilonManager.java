@@ -7,18 +7,19 @@ import com.erudite.erudite_node.service.Agent;
 import java.util.*;
 
 public class EpsilonManager {
-    private static double accum_prob = 1.0;
+    private static final Map<UUID, Double> env_epsilons = new HashMap<>();
     private static final int LOTTERY_SAMPLE_SIZE = 10;
     private static final double WELFARE_SUBSET_THRESHOLD = 0.10;
 
     public static void expansion(UUID true_env_id) {
         AccumulationManager.expand(true_env_id);
+        env_epsilons.put(true_env_id, 1.0);
     }
 
     public static void epsilon(UUID env_id) {
         double s = Math.random();
-        if (s <= accum_prob) { // Train
-
+        if (s <= env_epsilons.get(env_id)) { // Train (accumulation)
+            AccumulationManager.accumulate(env_id, new ArrayList<> (Arrays.asList(Director.request(env_id))));
         } else { // Interact
             InteractionManager.interact();
         }
@@ -84,9 +85,9 @@ public class EpsilonManager {
             for (int j = 0; j < env_set.size(); j++){
                 Environment env = (Environment) env_set.values().toArray()[j];
                 UUID uuid = (UUID) env_set.keySet().toArray()[j];
-                if ((!subset.containsKey(uuid)) && (env.getKnowledge().size() <= min_env_size)) {
+                if ((!subset.containsKey(uuid)) && (AccumulationManager.getConceptualApproxes(uuid) <= min_env_size)) {
                     subset.put(uuid, env);
-                    min_env_size = env.getKnowledge().size();
+                    min_env_size = AccumulationManager.getConceptualApproxes(uuid);
                 }
             }
         }
@@ -97,18 +98,19 @@ public class EpsilonManager {
         }
     }
 
-    public static double getEpsilonProb(){
-        return accum_prob;
+    public static double getEpsilonProb(UUID env_id){
+        return env_epsilons.get(env_id);
     }
 
-    public static void releaseAccumulationSpace(double scale){
-        accum_prob -= scale;
+    public static void releaseAccumulationSpace(UUID env_id, double scale){
+        env_epsilons.put(env_id, getEpsilonProb(env_id) - scale);
     }
 
-    public static void addAccumulationSpace(double scale){
-        accum_prob += scale;
+    public static void addAccumulationSpace(UUID env_id, double scale){
+        env_epsilons.put(env_id, getEpsilonProb(env_id) + scale);
     }
 
+    /*
     private static ArrayList<Knowledge> getRequiredKnowledge(ArrayList<Agent.KClasses> requiredKTypes){
         ArrayList<Knowledge> knowledge = new ArrayList<>();
         for(Agent.KClasses kType : requiredKTypes){
@@ -116,4 +118,5 @@ public class EpsilonManager {
         }
         return knowledge;
     }
+     */
 }

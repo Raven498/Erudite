@@ -1,33 +1,59 @@
 package com.erudite.erudite_node.management;
 
-import com.erudite.erudite_node.model.Concept;
-import com.erudite.erudite_node.model.Environment;
-import com.erudite.erudite_node.model.Instance;
-import com.erudite.erudite_node.model.Knowledge;
+import com.erudite.erudite_node.model.*;
 import com.erudite.erudite_node.service.Agent;
 
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Random;
+import java.util.UUID;
 
 
 /*
 Contains custom unit tests to verify all management functionality
  */
 public class InterfaceSimulator {
+
+    private static final int TKB_ENV_SIZE = 5;
+    private static final int TRUE_ENV_MIN_SIZE = 50;
+    private static final int TRUE_ENV_MAX_SIZE = 150;
+
+    private static final int CONCEPT_MAX = 20;
+    private static final int CONCEPT_MIN = 1;
+    private static final int INSTANCE_MAX = (TRUE_ENV_MAX_SIZE - CONCEPT_MAX);
+    //private static final int INSTANCE_MIN = (TRUE_ENV_MIN_SIZE - CONCEPT_MIN);
+
     /*
-    STANDARD REQ DISTRIB ORDER:
-    RELATIONSHIP, POLICY, ALGORITHM, CONCEPT, INSTANCE, STATE
+    Inits TKB with envs filled with random initial distributions of concepts and instances
      */
-    public static double[] k_type_req_distrib_1 = new double[] {0.0, 0.0, 0.0, 0.5, 0.5, 0.0};
-    public static double[] k_type_req_distrib_2 = new double[] {};
-    public static double[] k_type_req_distrib_3 = new double[] {};
-    public static double[] current_req_distrib = k_type_req_distrib_1;
-    public static double[] current_distrib = new double[] {0.0, 0.0, 0.0, 0.0, 0.0, 0.0};
-
-    public static void initTKB() {
-
+    public static void initTKB(KnowledgeBase tkb) {
+        Random env_random = new Random();
+        Random knowledge_random = new Random();
+        for (int i = 0; i < TKB_ENV_SIZE; i++) {
+            Environment true_env = new Environment();
+            tkb.addEnv(UUID.randomUUID(), true_env);
+            int instance_num = 0;
+            int concept_num = 0;
+            for (int j = 0; j < (env_random.nextInt(TRUE_ENV_MAX_SIZE - TRUE_ENV_MIN_SIZE) + TRUE_ENV_MIN_SIZE); j++) {
+                if (concept_num == CONCEPT_MAX) {
+                    true_env.addKnowledge(generateKnowledge(Agent.KClasses.INSTANCE));
+                }
+                else if (instance_num == INSTANCE_MAX){
+                    true_env.addKnowledge(generateKnowledge(Agent.KClasses.CONCEPT));
+                }
+                else {
+                    if (knowledge_random.nextInt(10) <= 4) {
+                        true_env.addKnowledge(generateKnowledge(Agent.KClasses.INSTANCE));
+                        instance_num += 1;
+                    } else {
+                        true_env.addKnowledge(generateKnowledge(Agent.KClasses.CONCEPT));
+                        concept_num += 1;
+                    }
+                }
+            }
+        }
     }
+
     public static Knowledge generateKnowledge(Agent.KClasses kType){
         switch(kType){
             case Agent.KClasses.INSTANCE:
@@ -50,14 +76,6 @@ public class InterfaceSimulator {
             }
         }
         return environment;
-    }
-
-
-
-    private static void updateDistrib(double value){
-        for(int i = 0; i < current_distrib.length; i++){
-            current_distrib[i] = value;
-        }
     }
 
 /*
