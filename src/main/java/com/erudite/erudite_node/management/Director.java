@@ -27,11 +27,19 @@ public class Director {
     private static final double EXPANSION_THROTTLE = 0.05;
     private static final double EXPANSION_SIZE = 5;
     private static Map<UUID, Integer> tkb_env_indices = new HashMap<>();
+    private static int pulled_tk = 0;
+    private static int tkbSize = 0;
 
     public static KnowledgeBase tkb = new KnowledgeBase();
 
+    public static void init() {
+        InterfaceSimulator.initTKB(tkb);
+        tkbSize = tkb.getSize();
+    }
+
     public static Knowledge request(UUID env_id){
         tkb_env_indices.put(env_id, tkb_env_indices.get(env_id) + 1);
+        pulled_tk += 1;
         return tkb.getEnv(env_id).getKnowledge().get(tkb_env_indices.get(env_id));
     }
 
@@ -58,7 +66,10 @@ public class Director {
         lottery_prob -= PES_DELTA;
     }
 
-    public static void direct() {
+    public static int direct() {
+        if (pulled_tk == tkbSize) {
+            return -1;
+        }
         // Master epsilon
         double s = Math.random();
         if (s <= expansion_prob) { // Expansion
@@ -70,6 +81,7 @@ public class Director {
         //pas();
         pes();
         expansion_prob -= EXPANSION_THROTTLE;
+        return 0;
     }
 
 /*

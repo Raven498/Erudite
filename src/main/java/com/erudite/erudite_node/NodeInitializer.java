@@ -1,14 +1,8 @@
 package com.erudite.erudite_node;
+public class NodeInitializer {
 
-import com.erudite.erudite_node.dev_db.DevInterface;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.context.event.ApplicationReadyEvent;
-import org.springframework.context.event.EventListener;
-import org.springframework.stereotype.Component;
-
-import java.net.InetAddress;
-import java.net.UnknownHostException;
-
+}
+/*
 @Component
 public class NodeInitializer {
     @Autowired
@@ -34,3 +28,5 @@ public class NodeInitializer {
 
     }
 }
+
+ */

@@ -27,6 +27,14 @@ public class KnowledgeBase {
 
     }
 
+    public int getSize() {
+        int size = 0;
+        for (UUID uuid : env_set.keySet()) {
+            size += env_set.get(uuid).getKnowledge().size();
+        }
+        return size;
+    }
+
     public String toString(){
         return getEnvSet().toString();
     }
