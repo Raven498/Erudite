@@ -56,9 +56,9 @@ public class InterfaceSimulator {
 
     public static Knowledge generateKnowledge(Agent.KClasses kType){
         switch(kType){
-            case Agent.KClasses.INSTANCE:
+            case INSTANCE:
                 return new Instance();
-            case Agent.KClasses.CONCEPT:
+            case CONCEPT:
                 return new Concept("", "", Agent.KClasses.CONCEPT, new ArrayList<>(), new ArrayList<>());
             default:
                 return null;
