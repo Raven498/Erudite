@@ -28,6 +28,9 @@ public class EpsilonManager {
     }
 
     /*
+
+     */
+    /*
     Constant-sized implementation of lottery system
     (AKB env samples will always be size LOTTERY_SAMPLE_SIZE)
      */
@@ -36,18 +39,28 @@ public class EpsilonManager {
         Random random = new Random();
         var env_set = AccumulationManager.getAKB().getEnvSet();
         Map<UUID, Environment> sample = new HashMap<>();
+        for (UUID uuid : env_set.keySet()) {
+            if (sample.size() == LOTTERY_SAMPLE_SIZE) {
+                break;
+            }
+            int num = random.nextInt(10);
+            if ((num < 4) && (!Director.isConsumed(uuid))) {
+                sample.put(uuid, env_set.get(uuid));
+            }
+        }
+        /*
         while (sample.size() < LOTTERY_SAMPLE_SIZE) {
             int index = random.nextInt(env_set.size());
             System.out.println("index: " + index);
             Environment env = (Environment) env_set.values().toArray()[index];
             UUID uuid = (UUID) env_set.keySet().toArray()[index];
-            if (!sample.containsKey(uuid)) {
+            if (!sample.containsKey(uuid) && !Director.isConsumed(uuid)) {
                 System.out.println("sample doesn't contain uuid");
                 sample.put(uuid, env);
             }
             System.out.println("trying again");
         }
-
+         */
         // Conduct epsilon process (focus cycle) sequentially for each env in sample
         for (Object uuid : sample.keySet().toArray()) {
             epsilon((UUID) uuid);
@@ -68,7 +81,7 @@ public class EpsilonManager {
             int index = random.nextInt(env_set.size());
             Environment env = (Environment) env_set.values().toArray()[index];
             UUID uuid = (UUID) env_set.keySet().toArray()[index];
-            if (!sample.containsKey(uuid)) {
+            if (!sample.containsKey(uuid) && !Director.isConsumed(uuid)) {
                 sample.put(uuid, env);
             }
         }
@@ -90,7 +103,7 @@ public class EpsilonManager {
             for (int j = 0; j < env_set.size(); j++){
                 Environment env = (Environment) env_set.values().toArray()[j];
                 UUID uuid = (UUID) env_set.keySet().toArray()[j];
-                if ((!subset.containsKey(uuid)) && (AccumulationManager.getConceptualApproxes(uuid) <= min_env_size)) {
+                if ((!subset.containsKey(uuid)) && (AccumulationManager.getConceptualApproxes(uuid) <= min_env_size) && (!Director.isConsumed(uuid))) {
                     subset.put(uuid, env);
                     min_env_size = AccumulationManager.getConceptualApproxes(uuid);
                 }

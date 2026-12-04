@@ -30,6 +30,7 @@ public class Director {
     private static Map<UUID, Integer> tkb_env_indices = new HashMap<>();
     private static int pulled_tk = 0;
     private static int tkbSize = 0;
+    private static List<UUID> consumed_envs = new ArrayList<>();
 
     public static KnowledgeBase tkb = new KnowledgeBase();
 
@@ -45,9 +46,10 @@ public class Director {
     }
 
     public static Knowledge request(UUID env_id){
+        Knowledge k = tkb.getEnv(env_id).getKnowledge().get(tkb_env_indices.get(env_id));
         tkb_env_indices.put(env_id, tkb_env_indices.get(env_id) + 1);
         pulled_tk += 1;
-        return tkb.getEnv(env_id).getKnowledge().get(tkb_env_indices.get(env_id));
+        return k;
     }
 
     public static List<Knowledge> getTrueKnowledge(UUID env_id) {
@@ -77,19 +79,35 @@ public class Director {
         lottery_prob -= PES_DELTA;
     }
 
+    public static boolean isConsumed(UUID env_id) {
+        return consumed_envs.contains(env_id);
+    }
+
     public static int direct() {
         System.out.println("Pulled TK: " + pulled_tk);
         System.out.println("TKB Size: " + tkbSize);
         if (pulled_tk == tkbSize) {
             return -1;
         }
+
+        for (UUID uuid : tkb.getEnvSet().keySet()) {
+            if (tkb_env_indices.get(uuid) != null) {
+                if (tkb_env_indices.get(uuid) == (tkb.getEnv(uuid).getKnowledge().size())) {
+                    System.out.println("env consumed, env index: " + tkb_env_indices.get(uuid));
+                    System.out.println("env size: " + tkb.getEnv(uuid).getKnowledge().size());
+                    tkb_env_indices.remove(uuid);
+                    consumed_envs.add(uuid);
+                }
+            }
+        }
+
         // Master epsilon
         double s = Math.random();
         if (s <= expansion_prob) { // Expansion
             System.out.println("expanding");
             UUID true_env_id = null;
             for (UUID uuid : tkb.getEnvSet().keySet()) {
-                if (!AccumulationManager.approxed(uuid)) {
+                if (!AccumulationManager.approxed(uuid) && !consumed_envs.contains(uuid)) {
                     true_env_id = uuid;
                     break;
                 }
