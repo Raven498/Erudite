@@ -15,5 +15,6 @@ public class EruditeApplication {
 		while (Director.direct() != -1) {
 
 		}
+        System.out.println("TKB CONSUMED");
 	}
 }

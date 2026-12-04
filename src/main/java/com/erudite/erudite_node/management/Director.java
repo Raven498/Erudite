@@ -23,9 +23,10 @@ import java.util.concurrent.TimeUnit;
 public class Director {
     private static double expansion_prob = 1.0;
     private static double lottery_prob = 1.0;
-    private static final double PES_DELTA = 0.05;
+    private static final double PES_DELTA = 0.005;
     private static final double EXPANSION_THROTTLE = 0.05;
     private static final double EXPANSION_SIZE = 5;
+    private static UUID next_true_env;
     private static Map<UUID, Integer> tkb_env_indices = new HashMap<>();
     private static int pulled_tk = 0;
     private static int tkbSize = 0;
@@ -35,6 +36,12 @@ public class Director {
     public static void init() {
         InterfaceSimulator.initTKB(tkb);
         tkbSize = tkb.getSize();
+        for (Environment env: tkb.getEnvSet().values()) {
+            if (env != null) {
+                System.out.println("not null");
+                System.out.println("size: " + env.getKnowledge().size());
+            }
+        }
     }
 
     public static Knowledge request(UUID env_id){
@@ -56,30 +63,51 @@ public class Director {
     Progressive Epsilon System
      */
     public static void pes() {
+        System.out.println("starting PES");
         double s = Math.random();
+        System.out.println("lottery prob: " + lottery_prob);
         if (s <= lottery_prob) {
+            System.out.println("lottery");
             EpsilonManager.lotteryConstant();
             //EpsilonManager.lotteryRand();
         } else {
+            System.out.println("welfare");
             EpsilonManager.welfare();
         }
         lottery_prob -= PES_DELTA;
     }
 
     public static int direct() {
+        System.out.println("Pulled TK: " + pulled_tk);
+        System.out.println("TKB Size: " + tkbSize);
         if (pulled_tk == tkbSize) {
             return -1;
         }
         // Master epsilon
         double s = Math.random();
         if (s <= expansion_prob) { // Expansion
-            // Init true env, add to TKB
-            UUID true_env_id = UUID.randomUUID();
+            System.out.println("expanding");
+            UUID true_env_id = null;
+            for (UUID uuid : tkb.getEnvSet().keySet()) {
+                if (!AccumulationManager.approxed(uuid)) {
+                    true_env_id = uuid;
+                    break;
+                }
+            }
+            if (true_env_id == null) {
+                System.out.println("cannot find unused true env");
+                expansion_prob = 0;
+                return 0;
+            }
+            tkb_env_indices.put(true_env_id, 0);
             EpsilonManager.expansion(true_env_id);
             EpsilonManager.epsilon(true_env_id);
+            System.out.println("done with expansion");
         }
-        //pas();
-        pes();
+        else {
+            //pas();
+            pes();
+        }
         expansion_prob -= EXPANSION_THROTTLE;
         return 0;
     }

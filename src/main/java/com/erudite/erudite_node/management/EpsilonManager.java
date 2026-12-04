@@ -8,8 +8,8 @@ import java.util.*;
 
 public class EpsilonManager {
     private static final Map<UUID, Double> env_epsilons = new HashMap<>();
-    private static final int LOTTERY_SAMPLE_SIZE = 10;
-    private static final double WELFARE_SUBSET_THRESHOLD = 0.10;
+    private static final int LOTTERY_SAMPLE_SIZE = 2;
+    private static final double WELFARE_SUBSET_THRESHOLD = 0.4;
 
     public static void expansion(UUID true_env_id) {
         AccumulationManager.expand(true_env_id);
@@ -19,8 +19,10 @@ public class EpsilonManager {
     public static void epsilon(UUID env_id) {
         double s = Math.random();
         if (s <= env_epsilons.get(env_id)) { // Train (accumulation)
+            System.out.println("accumulate");
             AccumulationManager.accumulate(env_id, new ArrayList<> (Arrays.asList(Director.request(env_id))));
         } else { // Interact
+            System.out.println("interact");
             InteractionManager.interact();
         }
     }
@@ -36,11 +38,14 @@ public class EpsilonManager {
         Map<UUID, Environment> sample = new HashMap<>();
         while (sample.size() < LOTTERY_SAMPLE_SIZE) {
             int index = random.nextInt(env_set.size());
+            System.out.println("index: " + index);
             Environment env = (Environment) env_set.values().toArray()[index];
             UUID uuid = (UUID) env_set.keySet().toArray()[index];
             if (!sample.containsKey(uuid)) {
+                System.out.println("sample doesn't contain uuid");
                 sample.put(uuid, env);
             }
+            System.out.println("trying again");
         }
 
         // Conduct epsilon process (focus cycle) sequentially for each env in sample
@@ -80,7 +85,7 @@ public class EpsilonManager {
         var env_set = AccumulationManager.getAKB().getEnvSet();
         Map<UUID, Environment> subset = new HashMap<>();
         int subset_size = (int) (env_set.size() * WELFARE_SUBSET_THRESHOLD);
-        int min_env_size = 0;
+        int min_env_size = Integer.MAX_VALUE;
         for (int i = 0; i < subset_size; i++) {
             for (int j = 0; j < env_set.size(); j++){
                 Environment env = (Environment) env_set.values().toArray()[j];
@@ -92,6 +97,7 @@ public class EpsilonManager {
             }
         }
 
+        System.out.println("conducting epsilon for subset envs, num: " + subset.size());
         // Conduct epsilon process (focus cycle) sequentially for each env in the subset
         for (Object uuid : subset.keySet().toArray()) {
             epsilon((UUID) uuid);

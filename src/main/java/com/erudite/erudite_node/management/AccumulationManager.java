@@ -8,7 +8,7 @@ import com.erudite.erudite_node.service.Agent;
 import java.util.*;
 
 public class AccumulationManager {
-    public static KnowledgeBase akb = new KnowledgeBase();
+    private static KnowledgeBase akb = new KnowledgeBase();
     public static Agent agent = new Agent();
     private static final double ACCUM_THROTTLE = 0.05;
     private static final Map<UUID, Integer> concept_approxes = new HashMap<>();
@@ -29,7 +29,7 @@ public class AccumulationManager {
         }
         var approx_env = akb.getEnv(env_id);
         approx_env.addKnowledge(approxes);
-        EpsilonManager.releaseAccumulationSpace(env_id, concept_approxes.get(env_id) * ACCUM_THROTTLE);
+        //EpsilonManager.releaseAccumulationSpace(env_id, concept_approxes.get(env_id) * ACCUM_THROTTLE);
     }
 
     public static KnowledgeBase getAKB(){
@@ -58,5 +58,9 @@ public class AccumulationManager {
             akbSize += env.getKnowledge().size();
         }
         return akbSize;
+    }
+
+    public static boolean approxed(UUID true_env) {
+        return akb.getEnvSet().containsKey(true_env);
     }
 }
